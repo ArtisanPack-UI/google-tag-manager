@@ -4,7 +4,10 @@ declare( strict_types=1 );
 
 namespace Tests;
 
+use ArtisanPackUI\Google\GoogleServiceProvider;
 use ArtisanPackUI\GoogleTagManager\GoogleTagManagerServiceProvider;
+use ArtisanPackUI\GoogleTagManager\Support\BaseInstalled;
+use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\TestCase as BaseTestCase;
 
 /**
@@ -12,16 +15,22 @@ use Orchestra\Testbench\TestCase as BaseTestCase;
  *
  * Provides base functionality for all package tests.
  *
- * @since   1.0.0
+ * @since 1.0.0
  */
 abstract class TestCase extends BaseTestCase
 {
-    /**
-     * Setup the test environment.
-     */
     protected function setUp(): void
     {
         parent::setUp();
+
+        BaseInstalled::reset();
+    }
+
+    protected function tearDown(): void
+    {
+        BaseInstalled::reset();
+
+        parent::tearDown();
     }
 
     /**
@@ -36,6 +45,8 @@ abstract class TestCase extends BaseTestCase
     protected function getPackageProviders( $app ): array
     {
         return [
+            LivewireServiceProvider::class,
+            GoogleServiceProvider::class,
             GoogleTagManagerServiceProvider::class,
         ];
     }
@@ -49,10 +60,8 @@ abstract class TestCase extends BaseTestCase
      */
     protected function defineEnvironment( $app ): void
     {
-        // Setup app key for encryption
         $app['config']->set( 'app.key', 'base64:' . base64_encode( random_bytes( 32 ) ) );
 
-        // Setup default database to use sqlite :memory:
         $app['config']->set( 'database.default', 'testbench' );
         $app['config']->set( 'database.connections.testbench', [
             'driver'                  => 'sqlite',

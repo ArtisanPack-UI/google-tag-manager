@@ -1,5 +1,8 @@
 <?php
 
+use ArtisanPackUI\Google\Models\GoogleConnection;
+use ArtisanPackUI\Google\Tokens\TokenManager;
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -12,18 +15,15 @@
 */
 
 pest()->extend( Tests\TestCase::class )
- // ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in( 'Feature' );
+
+pest()->extend( Tests\TestCase::class )
+    ->in( 'Unit' );
 
 /*
 |--------------------------------------------------------------------------
 | Expectations
 |--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
 */
 
 expect()->extend( 'toBeOne', function () {
@@ -34,14 +34,55 @@ expect()->extend( 'toBeOne', function () {
 |--------------------------------------------------------------------------
 | Functions
 |--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
 */
 
-function something(): void
-{
-    // ..
+if ( ! function_exists( 'makeGtmStubTokenManager' ) ) {
+    /**
+     * Returns a TokenManager anonymous stub that yields the given token
+     * regardless of the connection passed in.
+     */
+    function makeGtmStubTokenManager( string $token ): TokenManager
+    {
+        return new class( $token ) extends TokenManager {
+            public function __construct( private string $token )
+            {
+            }
+
+            public function getValidAccessToken( GoogleConnection $connection ): string
+            {
+                return $this->token;
+            }
+        };
+    }
+}
+
+if ( ! function_exists( 'makeGtmThrowingTokenManager' ) ) {
+    function makeGtmThrowingTokenManager( Throwable $exception ): TokenManager
+    {
+        return new class( $exception ) extends TokenManager {
+            public function __construct( private Throwable $exception )
+            {
+            }
+
+            public function getValidAccessToken( GoogleConnection $connection ): string
+            {
+                throw $this->exception;
+            }
+        };
+    }
+}
+
+if ( ! function_exists( 'makeGtmConnectedConnection' ) ) {
+    function makeGtmConnectedConnection(): GoogleConnection
+    {
+        $connection                 = new GoogleConnection();
+        $connection->id             = 1;
+        $connection->user_id        = 1;
+        $connection->google_user_id = 'test-user';
+        $connection->email          = 'test@example.com';
+        $connection->status         = GoogleConnection::STATUS_CONNECTED;
+        $connection->exists         = true;
+
+        return $connection;
+    }
 }
