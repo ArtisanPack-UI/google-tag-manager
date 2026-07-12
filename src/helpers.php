@@ -12,14 +12,13 @@
  */
 
 use ArtisanPackUI\GoogleTagManager\GoogleTagManager;
+use ArtisanPackUI\GoogleTagManager\Snippet\SnippetRenderer;
 
 if ( ! function_exists( 'googleTagManager' ) ) {
     /**
      * Get the GoogleTagManager instance.
      *
      * @since 1.0.0
-     *
-     * @return GoogleTagManager
      */
     function googleTagManager(): GoogleTagManager
     {
@@ -27,4 +26,18 @@ if ( ! function_exists( 'googleTagManager' ) ) {
     }
 }
 
-// Add your custom helper functions below
+if ( ! function_exists( 'gtmSnippet' ) ) {
+    /**
+     * Render the full GTM snippet (head `<script>` + body `<noscript>`)
+     * as a string.
+     *
+     * Convenience wrapper around the `@gtmSnippet` Blade directive for
+     * codepaths that need the snippet outside a Blade template.
+     *
+     * @since 1.0.0
+     */
+    function gtmSnippet(): string
+    {
+        return app( SnippetRenderer::class )->render();
+    }
+}
