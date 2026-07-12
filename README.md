@@ -66,3 +66,7 @@ Full documentation lives in the [`docs/`](docs/home.md) directory:
 ## Contributing
 
 Please [read through the contributing guidelines](CONTRIBUTING.md) to learn more about how you can contribute to this project.
+
+## License
+
+ArtisanPack UI Google Tag Manager is open-source software licensed under the [MIT license](LICENSE).
