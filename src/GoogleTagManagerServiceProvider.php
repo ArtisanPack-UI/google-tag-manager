@@ -98,6 +98,7 @@ class GoogleTagManagerServiceProvider extends ServiceProvider
         $this->registerRoutes();
         $this->registerGoogleScopeHook();
         $this->registerLivewireComponents();
+        $this->registerCmsFrameworkWidgets();
     }
 
     /**
@@ -211,5 +212,53 @@ class GoogleTagManagerServiceProvider extends ServiceProvider
             'google-tag-manager::tag-list',
             TagList::class,
         );
+    }
+
+    /**
+     * Register the two Livewire components as CMS-framework admin
+     * dashboard widgets when the CMS framework is installed.
+     *
+     * The wrapper classes extend the Livewire components and add the
+     * `AdminWidgetInterface` contract, so instantiating them via the
+     * AdminWidgetManager renders the same UI as
+     * `<livewire:google-tag-manager::container-overview />`.
+     *
+     * Skips silently when either the CMS framework or Livewire itself
+     * is missing — the wrappers only make sense with both present.
+     *
+     * @since 1.0.0
+     */
+    protected function registerCmsFrameworkWidgets(): void
+    {
+        if ( ! interface_exists( \ArtisanPackUI\CMSFramework\Modules\AdminWidgets\Contracts\AdminWidgetInterface::class ) ) {
+            return;
+        }
+
+        if ( ! class_exists( \ArtisanPackUI\CMSFramework\Modules\AdminWidgets\Services\AdminWidgetManager::class ) ) {
+            return;
+        }
+
+        if ( ! class_exists( \Livewire\Livewire::class ) ) {
+            return;
+        }
+
+        $this->app->booted( function (): void {
+            if ( ! $this->app->bound( \ArtisanPackUI\CMSFramework\Modules\AdminWidgets\Services\AdminWidgetManager::class ) ) {
+                return;
+            }
+
+            $manager = $this->app->make( \ArtisanPackUI\CMSFramework\Modules\AdminWidgets\Services\AdminWidgetManager::class );
+            $manager->register( 'google-tag-manager-container-overview', CmsFramework\ContainerOverviewWidget::class );
+            $manager->register( 'google-tag-manager-tag-list', CmsFramework\TagListWidget::class );
+
+            \Livewire\Livewire::component(
+                'google-tag-manager::cms-container-overview-widget',
+                CmsFramework\ContainerOverviewWidget::class,
+            );
+            \Livewire\Livewire::component(
+                'google-tag-manager::cms-tag-list-widget',
+                CmsFramework\TagListWidget::class,
+            );
+        } );
     }
 }
