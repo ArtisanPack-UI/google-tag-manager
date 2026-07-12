@@ -16,14 +16,9 @@ namespace ArtisanPackUI\GoogleTagManager\Livewire;
 use ArtisanPackUI\Google\Models\GoogleConnection;
 use ArtisanPackUI\GoogleTagManager\Api\ContainerOverviewData;
 use ArtisanPackUI\GoogleTagManager\Api\ContainerOverviewFetcher;
-use ArtisanPackUI\GoogleTagManager\Api\TagManagerClient;
-use ArtisanPackUI\GoogleTagManager\Exceptions\ApiException;
-use ArtisanPackUI\GoogleTagManager\Exceptions\BaseNotInstalledException;
-use ArtisanPackUI\GoogleTagManager\Support\BaseInstalled;
-use ArtisanPackUI\GoogleTagManager\Support\GoogleConnectionResolver;
+use ArtisanPackUI\GoogleTagManager\Livewire\Concerns\HandlesTagManagerRefresh;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
-use Throwable;
 
 /**
  * Renders the container overview: name, public ID, workspace, counts of
@@ -36,20 +31,16 @@ use Throwable;
  */
 class ContainerOverview extends Component
 {
+    use HandlesTagManagerRefresh;
+
     public string $accountId = '';
 
     public string $containerId = '';
 
     public ?string $workspaceId = null;
 
-    /**
-     * The container name.
-     */
     public string $name = '';
 
-    /**
-     * Public ID (e.g. "GTM-XXXXXXX").
-     */
     public string $publicId = '';
 
     public string $workspaceName = '';
@@ -72,60 +63,31 @@ class ContainerOverview extends Component
 
     public function mount( string $accountId, string $containerId, ?string $workspaceId = null ): void
     {
-        $this->accountId     = $accountId;
-        $this->containerId   = $containerId;
-        $this->workspaceId   = $workspaceId;
-        $this->baseInstalled = BaseInstalled::check();
-
-        if ( ! $this->baseInstalled ) {
-            return;
-        }
+        $this->accountId   = $accountId;
+        $this->containerId = $containerId;
+        $this->workspaceId = $workspaceId;
 
         $this->refresh();
     }
 
     public function refresh(): void
     {
-        $this->errorMessage = null;
-
-        if ( ! BaseInstalled::check() ) {
-            $this->baseInstalled = false;
-
-            return;
-        }
-
-        try {
-            $connection = $this->resolveConnection();
-
-            if ( null === $connection ) {
-                $this->errorMessage = __( 'Connect a Google account to view Tag Manager data.' );
-
-                return;
-            }
-
-            /** @var TagManagerClient $client */
-            $client  = app( TagManagerClient::class );
-            $fetcher = new ContainerOverviewFetcher( $client );
-            $data    = $fetcher->fetch( $connection, $this->accountId, $this->containerId, $this->workspaceId );
-
-            $this->applyData( $data );
-        } catch ( BaseNotInstalledException ) {
-            $this->baseInstalled = false;
-        } catch ( ApiException $e ) {
-            $this->errorMessage = $e->getMessage();
-        } catch ( Throwable $e ) {
-            $this->errorMessage = __( 'Could not load Tag Manager data: :message', [ 'message' => $e->getMessage() ] );
-        }
+        $this->runRefresh(
+            fn ( GoogleConnection $connection ): ContainerOverviewData => app( ContainerOverviewFetcher::class )->fetch(
+                $connection,
+                $this->accountId,
+                $this->containerId,
+                $this->workspaceId,
+            ),
+            function ( ContainerOverviewData $data ): void {
+                $this->applyData( $data );
+            },
+        );
     }
 
     public function render(): View
     {
         return view( 'google-tag-manager::livewire.container-overview' );
-    }
-
-    protected function resolveConnection(): ?GoogleConnection
-    {
-        return app( GoogleConnectionResolver::class )->forUser( auth()->user() );
     }
 
     protected function applyData( ContainerOverviewData $data ): void

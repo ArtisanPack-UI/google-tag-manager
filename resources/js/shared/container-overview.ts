@@ -4,6 +4,8 @@
  * the exact shape the server serialises.
  */
 
+import { resolveGtmRoute } from './routes'
+
 export interface GtmContainerData {
     accountId: string
     containerId: string
@@ -41,7 +43,12 @@ export interface GtmContainerOverviewData {
 }
 
 export interface FetchContainerOverviewOptions {
-    /** Base URL for the container overview endpoint. Defaults to `/google-tag-manager/container-overview`. */
+    /**
+     * Base URL for the container overview endpoint. Defaults to the URL
+     * exposed by the `@gtmRoutes` Blade directive (or the shipped
+     * `/google-tag-manager/container-overview` prefix when the directive
+     * is absent).
+     */
     baseUrl?: string
     /** Numeric account ID. */
     accountId: string
@@ -77,7 +84,7 @@ export async function fetchGtmContainerOverview(
     options: FetchContainerOverviewOptions,
 ): Promise<GtmContainerOverviewData> {
     const {
-        baseUrl = '/google-tag-manager/container-overview',
+        baseUrl = resolveGtmRoute('containerOverview'),
         accountId,
         containerId,
         workspaceId = null,

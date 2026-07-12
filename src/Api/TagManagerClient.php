@@ -73,14 +73,12 @@ class TagManagerClient
      */
     public function listAccounts( GoogleConnection $connection ): array
     {
-        $body = $this->get( $connection, 'accounts', [] );
-
-        $rows = is_array( $body['account'] ?? null ) ? $body['account'] : [];
-
-        return array_values( array_map(
+        return $this->paginate(
+            $connection,
+            'accounts',
+            'account',
             static fn ( array $row ): AccountData => AccountData::fromArray( $row ),
-            array_filter( $rows, 'is_array' ),
-        ) );
+        );
     }
 
     /**
@@ -111,14 +109,13 @@ class TagManagerClient
     public function listContainers( GoogleConnection $connection, string $accountId ): array
     {
         $path = sprintf( 'accounts/%s/containers', rawurlencode( $accountId ) );
-        $body = $this->get( $connection, $path, [] );
 
-        $rows = is_array( $body['container'] ?? null ) ? $body['container'] : [];
-
-        return array_values( array_map(
+        return $this->paginate(
+            $connection,
+            $path,
+            'container',
             static fn ( array $row ): ContainerData => ContainerData::fromArray( $row ),
-            array_filter( $rows, 'is_array' ),
-        ) );
+        );
     }
 
     /**
@@ -154,14 +151,12 @@ class TagManagerClient
             rawurlencode( $containerId ),
         );
 
-        $body = $this->get( $connection, $path, [] );
-
-        $rows = is_array( $body['workspace'] ?? null ) ? $body['workspace'] : [];
-
-        return array_values( array_map(
+        return $this->paginate(
+            $connection,
+            $path,
+            'workspace',
             static fn ( array $row ): WorkspaceData => WorkspaceData::fromArray( $row ),
-            array_filter( $rows, 'is_array' ),
-        ) );
+        );
     }
 
     /**
@@ -183,14 +178,12 @@ class TagManagerClient
             rawurlencode( $workspaceId ),
         );
 
-        $body = $this->get( $connection, $path, [] );
-
-        $rows = is_array( $body['tag'] ?? null ) ? $body['tag'] : [];
-
-        return array_values( array_map(
+        return $this->paginate(
+            $connection,
+            $path,
+            'tag',
             static fn ( array $row ): TagData => TagData::fromArray( $row ),
-            array_filter( $rows, 'is_array' ),
-        ) );
+        );
     }
 
     /**
@@ -212,14 +205,12 @@ class TagManagerClient
             rawurlencode( $workspaceId ),
         );
 
-        $body = $this->get( $connection, $path, [] );
-
-        $rows = is_array( $body['trigger'] ?? null ) ? $body['trigger'] : [];
-
-        return array_values( array_map(
+        return $this->paginate(
+            $connection,
+            $path,
+            'trigger',
             static fn ( array $row ): TriggerData => TriggerData::fromArray( $row ),
-            array_filter( $rows, 'is_array' ),
-        ) );
+        );
     }
 
     /**
@@ -241,14 +232,12 @@ class TagManagerClient
             rawurlencode( $workspaceId ),
         );
 
-        $body = $this->get( $connection, $path, [] );
-
-        $rows = is_array( $body['variable'] ?? null ) ? $body['variable'] : [];
-
-        return array_values( array_map(
+        return $this->paginate(
+            $connection,
+            $path,
+            'variable',
             static fn ( array $row ): VariableData => VariableData::fromArray( $row ),
-            array_filter( $rows, 'is_array' ),
-        ) );
+        );
     }
 
     /**
@@ -273,8 +262,10 @@ class TagManagerClient
         } catch ( ApiException $e ) {
             // A container with no published version returns 404 for the
             // version_headers:latest endpoint. Callers should see "no
-            // published version" as data, not an error.
-            if ( str_contains( $e->getMessage(), 'status 404' ) ) {
+            // published version" as data, not an error. Match on the
+            // typed status field so translated messages do not break
+            // the fallback.
+            if ( 404 === $e->status ) {
                 return null;
             }
 
@@ -286,6 +277,44 @@ class TagManagerClient
         }
 
         return ContainerVersionHeaderData::fromArray( $body );
+    }
+
+    /**
+     * Execute a list GET and follow `nextPageToken` until the API stops
+     * paginating, mapping each raw row through the supplied factory.
+     *
+     * @since 1.0.0
+     *
+     * @template T
+     *
+     * @param  callable(array<string, mixed>): T  $factory
+     *
+     * @throws ApiException
+     * @throws BaseNotInstalledException
+     *
+     * @return list<T>
+     */
+    protected function paginate( GoogleConnection $connection, string $path, string $rootKey, callable $factory ): array
+    {
+        $results   = [];
+        $pageToken = null;
+
+        do {
+            $query = null === $pageToken ? [] : [ 'pageToken' => $pageToken ];
+            $body  = $this->get( $connection, $path, $query );
+            $rows  = is_array( $body[ $rootKey ] ?? null ) ? $body[ $rootKey ] : [];
+
+            foreach ( $rows as $row ) {
+                if ( is_array( $row ) ) {
+                    $results[] = $factory( $row );
+                }
+            }
+
+            $nextToken = $body['nextPageToken'] ?? null;
+            $pageToken = is_string( $nextToken ) && '' !== $nextToken ? $nextToken : null;
+        } while ( null !== $pageToken );
+
+        return $results;
     }
 
     /**

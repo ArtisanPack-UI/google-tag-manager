@@ -103,6 +103,40 @@ it( 'returns null from latestVersionHeader when the container has never been pub
     expect( $client->latestVersionHeader( makeGtmConnectedConnection(), '1', '5' ) )->toBeNull();
 } );
 
+it( 'exposes the HTTP status on ApiException::apiError so 404 detection survives translation', function (): void {
+    $exception = ApiException::apiError( 404, 'not found' );
+
+    expect( $exception->status )->toBe( 404 );
+} );
+
+it( 'follows nextPageToken across pages when listing tags', function (): void {
+    Http::fake( function ( Illuminate\Http\Client\Request $request ) {
+        if ( str_contains( $request->url(), 'pageToken=next-1' ) ) {
+            return Http::response( [
+                'tag' => [ [ 'tagId' => '11', 'name' => 'B', 'type' => 'html' ] ],
+            ], 200 );
+        }
+
+        return Http::response( [
+            'tag'           => [ [ 'tagId' => '10', 'name' => 'A', 'type' => 'html' ] ],
+            'nextPageToken' => 'next-1',
+        ], 200 );
+    } );
+
+    $client = new TagManagerClient(
+        config: app( 'config' ),
+        http: app( HttpFactory::class ),
+        tokens: makeGtmStubTokenManager( 'x' ),
+    );
+
+    $tags = $client->listTags( makeGtmConnectedConnection(), '1', '5', '3' );
+
+    expect( $tags )->toHaveCount( 2 );
+    expect( $tags[0]->tagId )->toBe( '10' );
+    expect( $tags[1]->tagId )->toBe( '11' );
+    Http::assertSentCount( 2 );
+} );
+
 it( 'returns a ContainerVersionHeaderData when the container has a published version', function (): void {
     Http::fake( [
         '*version_headers:latest*' => Http::response( [

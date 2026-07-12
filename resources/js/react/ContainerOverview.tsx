@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
     fetchGtmContainerOverview,
     GtmContainerOverviewError,
@@ -23,6 +23,7 @@ export function ContainerOverview(props: ContainerOverviewProps): JSX.Element {
     const [errorMessage, setErrorMessage] = useState<string | null>(null)
     const [errorCode, setErrorCode] = useState<string | null>(null)
     const [loading, setLoading] = useState<boolean>(false)
+    const abortRef = useRef<AbortController | null>(null)
 
     const load = useCallback(
         async (signal: AbortSignal) => {
@@ -57,11 +58,17 @@ export function ContainerOverview(props: ContainerOverviewProps): JSX.Element {
         [accountId, containerId, workspaceId, baseUrl, fetchImpl],
     )
 
-    useEffect(() => {
+    const refresh = useCallback((): void => {
+        abortRef.current?.abort()
         const controller = new AbortController()
+        abortRef.current = controller
         load(controller.signal)
-        return () => controller.abort()
     }, [load])
+
+    useEffect(() => {
+        refresh()
+        return () => abortRef.current?.abort()
+    }, [refresh])
 
     if (errorCode === 'base_not_installed') {
         return (
@@ -81,10 +88,7 @@ export function ContainerOverview(props: ContainerOverviewProps): JSX.Element {
                 <button
                     type="button"
                     className="ap-gtm-container-overview__refresh"
-                    onClick={() => {
-                        const controller = new AbortController()
-                        load(controller.signal)
-                    }}
+                    onClick={refresh}
                     disabled={loading}
                 >
                     {loading ? 'Loading…' : 'Refresh'}

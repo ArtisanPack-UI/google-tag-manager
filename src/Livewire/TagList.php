@@ -16,14 +16,9 @@ namespace ArtisanPackUI\GoogleTagManager\Livewire;
 use ArtisanPackUI\Google\Models\GoogleConnection;
 use ArtisanPackUI\GoogleTagManager\Api\TagListData;
 use ArtisanPackUI\GoogleTagManager\Api\TagListFetcher;
-use ArtisanPackUI\GoogleTagManager\Api\TagManagerClient;
-use ArtisanPackUI\GoogleTagManager\Exceptions\ApiException;
-use ArtisanPackUI\GoogleTagManager\Exceptions\BaseNotInstalledException;
-use ArtisanPackUI\GoogleTagManager\Support\BaseInstalled;
-use ArtisanPackUI\GoogleTagManager\Support\GoogleConnectionResolver;
+use ArtisanPackUI\GoogleTagManager\Livewire\Concerns\HandlesTagManagerRefresh;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
-use Throwable;
 
 /**
  * Renders the tag list for a workspace: name, type, firing triggers,
@@ -37,6 +32,8 @@ use Throwable;
  */
 class TagList extends Component
 {
+    use HandlesTagManagerRefresh;
+
     public string $accountId = '';
 
     public string $containerId = '';
@@ -69,14 +66,9 @@ class TagList extends Component
 
     public function mount( string $accountId, string $containerId, string $workspaceId ): void
     {
-        $this->accountId     = $accountId;
-        $this->containerId   = $containerId;
-        $this->workspaceId   = $workspaceId;
-        $this->baseInstalled = BaseInstalled::check();
-
-        if ( ! $this->baseInstalled ) {
-            return;
-        }
+        $this->accountId   = $accountId;
+        $this->containerId = $containerId;
+        $this->workspaceId = $workspaceId;
 
         $this->refresh();
     }
@@ -117,36 +109,17 @@ class TagList extends Component
 
     public function refresh(): void
     {
-        $this->errorMessage = null;
-
-        if ( ! BaseInstalled::check() ) {
-            $this->baseInstalled = false;
-
-            return;
-        }
-
-        try {
-            $connection = $this->resolveConnection();
-
-            if ( null === $connection ) {
-                $this->errorMessage = __( 'Connect a Google account to view Tag Manager data.' );
-
-                return;
-            }
-
-            /** @var TagManagerClient $client */
-            $client  = app( TagManagerClient::class );
-            $fetcher = new TagListFetcher( $client );
-            $data    = $fetcher->fetch( $connection, $this->accountId, $this->containerId, $this->workspaceId );
-
-            $this->applyData( $data );
-        } catch ( BaseNotInstalledException ) {
-            $this->baseInstalled = false;
-        } catch ( ApiException $e ) {
-            $this->errorMessage = $e->getMessage();
-        } catch ( Throwable $e ) {
-            $this->errorMessage = __( 'Could not load Tag Manager data: :message', [ 'message' => $e->getMessage() ] );
-        }
+        $this->runRefresh(
+            fn ( GoogleConnection $connection ): TagListData => app( TagListFetcher::class )->fetch(
+                $connection,
+                $this->accountId,
+                $this->containerId,
+                $this->workspaceId,
+            ),
+            function ( TagListData $data ): void {
+                $this->applyData( $data );
+            },
+        );
     }
 
     public function render(): View
@@ -191,11 +164,6 @@ class TagList extends Component
         } );
 
         return array_values( $rows );
-    }
-
-    protected function resolveConnection(): ?GoogleConnection
-    {
-        return app( GoogleConnectionResolver::class )->forUser( auth()->user() );
     }
 
     protected function applyData( TagListData $data ): void

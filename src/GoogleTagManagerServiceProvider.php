@@ -125,6 +125,13 @@ class GoogleTagManagerServiceProvider extends ServiceProvider
         Blade::directive( 'gtmSnippetBody', static function (): string {
             return '<?php echo app( \\ArtisanPackUI\\GoogleTagManager\\Snippet\\SnippetRenderer::class )->renderBody(); ?>';
         } );
+
+        // Publishes named-route URLs to the browser as `window.__apGtmRoutes`
+        // so the shipped React/Vue clients resolve the correct paths when a
+        // host overrides `google-tag-manager.routes.prefix`.
+        Blade::directive( 'gtmRoutes', static function (): string {
+            return '<?php echo \\ArtisanPackUI\\GoogleTagManager\\Support\\RouteScript::render(); ?>';
+        } );
     }
 
     /**

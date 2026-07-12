@@ -28,6 +28,15 @@ use Throwable;
  */
 class ApiException extends RuntimeException
 {
+    public function __construct(
+        string $message = '',
+        int $code = 0,
+        ?Throwable $previous = null,
+        public readonly ?int $status = null,
+    ) {
+        parent::__construct( $message, $code, $previous );
+    }
+
     /**
      * Raised when a required configuration value is missing.
      *
@@ -36,6 +45,17 @@ class ApiException extends RuntimeException
     public static function missingConfiguration( string $key ): self
     {
         return new self( __( 'Tag Manager configuration ":key" is missing.', [ 'key' => $key ] ) );
+    }
+
+    /**
+     * Raised when the caller supplied a workspace ID that does not exist
+     * in the container.
+     *
+     * @since 1.0.0
+     */
+    public static function unknownWorkspace( string $workspaceId ): self
+    {
+        return new self( __( 'Workspace ":id" was not found in this container.', [ 'id' => $workspaceId ] ) );
     }
 
     /**
@@ -56,10 +76,13 @@ class ApiException extends RuntimeException
      */
     public static function apiError( int $status, string $body ): self
     {
-        return new self( __( 'Tag Manager API returned an error (status :status): :body', [
-            'status' => $status,
-            'body'   => $body,
-        ] ) );
+        return new self(
+            __( 'Tag Manager API returned an error (status :status): :body', [
+                'status' => $status,
+                'body'   => $body,
+            ] ),
+            status: $status,
+        );
     }
 
     /**

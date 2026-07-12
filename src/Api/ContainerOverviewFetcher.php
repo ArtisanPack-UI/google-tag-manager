@@ -69,6 +69,8 @@ class ContainerOverviewFetcher
 
     /**
      * @param  list<WorkspaceData>  $workspaces
+     *
+     * @throws ApiException When the caller-supplied workspaceId is not in the container.
      */
     protected function resolveWorkspace( array $workspaces, ?string $workspaceId ): WorkspaceData
     {
@@ -82,6 +84,6 @@ class ContainerOverviewFetcher
             }
         }
 
-        return $workspaces[0];
+        throw ApiException::unknownWorkspace( $workspaceId );
     }
 }

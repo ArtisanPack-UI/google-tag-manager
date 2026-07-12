@@ -4,6 +4,8 @@
  * shape the server serialises.
  */
 
+import { resolveGtmRoute } from './routes'
+
 export interface GtmTagTriggerRef {
     id: string
     name: string
@@ -56,7 +58,7 @@ export class GtmTagListError extends Error {
  */
 export async function fetchGtmTagList(options: FetchTagListOptions): Promise<GtmTagListData> {
     const {
-        baseUrl = '/google-tag-manager/tags',
+        baseUrl = resolveGtmRoute('tags'),
         accountId,
         containerId,
         workspaceId,

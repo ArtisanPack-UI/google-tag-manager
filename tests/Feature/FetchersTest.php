@@ -5,6 +5,7 @@ declare( strict_types=1 );
 use ArtisanPackUI\GoogleTagManager\Api\ContainerOverviewFetcher;
 use ArtisanPackUI\GoogleTagManager\Api\TagListFetcher;
 use ArtisanPackUI\GoogleTagManager\Api\TagManagerClient;
+use ArtisanPackUI\GoogleTagManager\Exceptions\ApiException;
 use ArtisanPackUI\GoogleTagManager\Support\BaseInstalled;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
@@ -58,6 +59,18 @@ it( 'reports null latestVersion when the container has never been published', fu
 
     expect( $overview->latestVersion )->toBeNull();
 } );
+
+it( 'throws when the caller-supplied workspaceId is not in the container', function (): void {
+    Http::fake( [
+        '*/workspaces'   => Http::response( [ 'workspace' => [ [ 'workspaceId' => '3', 'name' => 'Default' ] ] ], 200 ),
+        '*/containers/5' => Http::response( [ 'accountId' => '1', 'containerId' => '5', 'publicId' => 'GTM-A', 'name' => 'C' ], 200 ),
+    ] );
+
+    $client  = new TagManagerClient( app( 'config' ), app( HttpFactory::class ), makeGtmStubTokenManager( 'x' ) );
+    $fetcher = new ContainerOverviewFetcher( $client );
+
+    $fetcher->fetch( makeGtmConnectedConnection(), '1', '5', '999' );
+} )->throws( ApiException::class );
 
 it( 'joins firing triggers by name in TagListFetcher', function (): void {
     Http::fake( [

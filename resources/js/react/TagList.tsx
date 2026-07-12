@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     fetchGtmTagList,
     GtmTagListError,
@@ -36,6 +36,7 @@ export function TagList(props: TagListProps): JSX.Element {
     const [loading, setLoading] = useState<boolean>(false)
     const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
     const [page, setPage] = useState<number>(1)
+    const abortRef = useRef<AbortController | null>(null)
 
     const load = useCallback(
         async (signal: AbortSignal) => {
@@ -71,11 +72,17 @@ export function TagList(props: TagListProps): JSX.Element {
         [accountId, containerId, workspaceId, baseUrl, fetchImpl],
     )
 
-    useEffect(() => {
+    const refresh = useCallback((): void => {
+        abortRef.current?.abort()
         const controller = new AbortController()
+        abortRef.current = controller
         load(controller.signal)
-        return () => controller.abort()
     }, [load])
+
+    useEffect(() => {
+        refresh()
+        return () => abortRef.current?.abort()
+    }, [refresh])
 
     const sortedTags = useMemo(() => sortTags(data?.tags ?? [], sort), [data, sort])
     const totalPages = Math.max(1, Math.ceil(sortedTags.length / perPage))
@@ -109,10 +116,7 @@ export function TagList(props: TagListProps): JSX.Element {
                 <button
                     type="button"
                     className="ap-gtm-tag-list__refresh"
-                    onClick={() => {
-                        const controller = new AbortController()
-                        load(controller.signal)
-                    }}
+                    onClick={refresh}
                     disabled={loading}
                 >
                     {loading ? 'Loading…' : 'Refresh'}
